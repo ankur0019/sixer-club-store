@@ -1,0 +1,94 @@
+{
+  "theme": "light",
+  "archetype": "1 (Organic & Earthy)",
+  "concept": "A tactile, book-centric platform that blends the physical feeling of reading (warm papers, elegant serif fonts) with the rigorous clarity of a high-end financial ledger for authors and resellers. We avoid the 'tech-bro SaaS' look entirely.",
+  "typography": {
+    "font_families": {
+      "heading": "Cormorant Garamond",
+      "body": "Work Sans",
+      "reader_body": "Lora",
+      "mono": "JetBrains Mono"
+    },
+    "hierarchy": {
+      "h1": "text-4xl sm:text-5xl lg:text-6xl font-medium tracking-tighter text-[#1A1F16]",
+      "h2": "text-2xl sm:text-3xl lg:text-4xl font-medium tracking-tight text-[#1A1F16]",
+      "h3": "text-xl sm:text-2xl font-medium text-[#1A1F16]",
+      "body": "text-base leading-relaxed text-[#4A5546]",
+      "reader_text": "text-lg leading-[1.6] max-w-[65ch] text-[#1A1F16] text-left",
+      "overline": "text-xs font-bold uppercase tracking-[0.2em] text-[#C05A46]"
+    }
+  },
+  "colors": {
+    "background": {
+      "base": "#F9F8F6",
+      "surface": "#F0EBE1",
+      "reader_bg": "#FFFCF9",
+      "chat_panel": "rgba(249, 248, 246, 0.85)"
+    },
+    "text": {
+      "primary": "#1A1F16",
+      "secondary": "#4A5546",
+      "inverse": "#F9F8F6"
+    },
+    "accent": {
+      "primary": "#C05A46",
+      "primary_hover": "#A04A3A",
+      "success": "#2D6A4F",
+      "warning": "#B08900"
+    },
+    "border": {
+      "default": "rgba(26, 31, 22, 0.1)",
+      "focus": "#C05A46"
+    }
+  },
+  "layout": {
+    "spacing": {
+      "container_padding": "p-6 md:p-12",
+      "section_gap": "gap-16 md:gap-24",
+      "bento_gap": "gap-6"
+    },
+    "grid_modes": {
+      "marketplace": "grid-cols-1 md:grid-cols-8 lg:grid-cols-12 gap-8 md:gap-12",
+      "dashboard": "grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6"
+    },
+    "surfaces": {
+      "card": "bg-[#F0EBE1] border border-[#1A1F16]/10 rounded-none p-6 md:p-8",
+      "glass": "backdrop-blur-xl bg-[#F9F8F6]/80 border-b border-[#1A1F16]/10",
+      "reader_panel": "h-screen overflow-y-auto max-w-4xl mx-auto px-8 py-16",
+      "chat_sidebar": "fixed right-0 top-0 h-screen w-80 border-l border-[#1A1F16]/10 bg-[#F9F8F6]/90 backdrop-blur-md flex flex-col"
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-[#1A1F16] text-[#F9F8F6] px-6 py-3 rounded-none hover:bg-[#C05A46] transition-colors duration-200 border border-transparent",
+      "secondary": "bg-transparent text-[#1A1F16] px-6 py-3 rounded-none border border-[#1A1F16]/20 hover:border-[#1A1F16] transition-colors duration-200",
+      "accent": "bg-[#C05A46] text-[#F9F8F6] px-6 py-3 rounded-none hover:bg-[#A04A3A] transition-colors duration-200"
+    },
+    "inputs": {
+      "default": "bg-transparent border-b border-[#1A1F16]/20 rounded-none px-0 py-2 focus:outline-none focus:border-[#C05A46] transition-colors w-full placeholder:text-[#4A5546]/50"
+    },
+    "badges": {
+      "live_reader": "inline-flex items-center gap-2 bg-[#2D6A4F]/10 text-[#2D6A4F] px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border border-[#2D6A4F]/20"
+    }
+  },
+  "motion": {
+    "hover": "transition-all duration-300 ease-out",
+    "page_enter": "animate-in fade-in slide-in-from-bottom-4 duration-700 ease-out"
+  },
+  "image_urls": {
+    "hero_background": "https://images.pexels.com/photos/11695742/pexels-photo-11695742.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+    "hero_author": "https://images.pexels.com/photos/14092457/pexels-photo-14092457.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+    "ebook_covers": [
+      "https://images.unsplash.com/photo-1519764340700-3db40311f21e",
+      "https://images.pexels.com/photos/159667/book-read-book-picture-book-read-159667.jpeg",
+      "https://images.pexels.com/photos/11427276/pexels-photo-11427276.jpeg"
+    ]
+  },
+  "specific_instructions": {
+    "testing": "All interactive elements MUST include a data-testid attribute in kebab-case representing their role (e.g., data-testid='login-submit-button').",
+    "shadcn_overrides": "Do NOT use heavy shadows or rounded corners. Override Shadcn Card/Button radius to 'rounded-none' or 'rounded-sm'. Override Card shadow to 'shadow-none'. Components are in .js not .tsx.",
+    "reader_experience": "The ebook reader must hide standard navigation elements. Focus entirely on content. Show the live reader count badge fixed at the top right. The live chat panel should slide in from the right.",
+    "icons": "Use 'lucide-react' for all icons. Stroke width 1.5, color #1A1F16.",
+    "revenue_alerts": "Use the Warning accent color (#B08900) for the 'Please upgrade your next plan' alert in the Seller dashboard."
+  }
+}
