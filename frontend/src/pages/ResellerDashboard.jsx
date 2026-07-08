@@ -14,6 +14,7 @@ export default function ResellerDashboard() {
   const [purchases, setPurchases] = useState([]);
   const [ads, setAds] = useState([]);
   const [leaders, setLeaders] = useState([]);
+  const [resellerPlan, setResellerPlan] = useState(null);
   const [showAdModal, setShowAdModal] = useState(null); // ebook to promote
   const [tagline, setTagline] = useState("");
 
@@ -22,6 +23,7 @@ export default function ResellerDashboard() {
     try { const { data } = await api.get("/my/purchases"); setPurchases(data); } catch {}
     try { const { data } = await api.get("/ads/mine"); setAds(data); } catch {}
     try { const { data } = await api.get("/leaderboard/resellers"); setLeaders(data); } catch {}
+    try { const { data } = await api.get("/plans"); setResellerPlan(data.reseller_monthly); } catch {}
   };
   useEffect(() => { load(); }, []);
 
@@ -62,11 +64,11 @@ export default function ResellerDashboard() {
         {notSubscribed && (
           <div data-testid="reseller-sub-alert" className="mb-8 p-6 border border-[#C05A46]/40 bg-[#C05A46]/5 flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div className="text-xs uppercase tracking-[0.2em] text-[#C05A46] mb-1">Unlock reselling</div>
-              <div className="text-lg text-[#1A1F16]" style={{ fontFamily: "Cormorant Garamond, serif" }}>₹19/month to promote e-books and earn commissions.</div>
+              <div className="text-xs uppercase tracking-[0.2em] text-[#8C5548] mb-1">Unlock reselling</div>
+              <div data-testid="reseller-plan-price" className="text-lg text-[#8C5548]" style={{ fontFamily: "Cormorant Garamond, serif" }}>₹{resellerPlan?.amount ?? "—"}/month to promote e-books and earn commissions.</div>
             </div>
             <button data-testid="subscribe-reseller" onClick={() => payForSubscription("reseller_monthly", user, refresh)}
-              className="bg-[#C05A46] text-[#F9F8F6] px-6 py-3 hover:bg-[#A04A3A]">Subscribe · ₹19/mo</button>
+              className="bg-[#D4A396] text-white px-6 py-3 hover:bg-[#C08876]">Subscribe · ₹{resellerPlan?.amount ?? "—"}/mo</button>
           </div>
         )}
 

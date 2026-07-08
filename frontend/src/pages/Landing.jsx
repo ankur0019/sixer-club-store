@@ -4,7 +4,7 @@ import NavBar from "../components/NavBar";
 import api, { API } from "../lib/api";
 import { BookOpen, Coins, Trophy, Users, ArrowRight, Check } from "lucide-react";
 
-const PLANS = [
+const _STATIC_PLANS = [
   { key: "growth", label: "Growth", price: 199, period: "/year", features: ["Up to 10 e-books", "Public marketplace listing", "Sales analytics"] },
   { key: "premium", label: "Premium", price: 349, period: "/year", features: ["Up to 50 e-books", "Priority marketplace slots", "Advertisement tools"], accent: true },
   { key: "premium_pro", label: "Premium Pro", price: 1499, period: "/year", features: ["Unlimited e-books", "Featured author badge", "Priority support"] },
@@ -12,7 +12,28 @@ const PLANS = [
 
 export default function Landing() {
   const [featured, setFeatured] = useState([]);
-  useEffect(() => { api.get("/ebooks").then((r) => setFeatured(r.data.slice(0, 8))).catch(() => {}); }, []);
+  const [plans, setPlans] = useState({});
+  useEffect(() => {
+    api.get("/ebooks").then((r) => setFeatured(r.data.slice(0, 8))).catch(() => {});
+    api.get("/plans").then((r) => setPlans(r.data)).catch(() => {});
+  }, []);
+  const PLAN_ORDER = ["growth", "premium", "premium_pro"];
+  const featureMap = {
+    growth: ["Public marketplace listing", "Sales analytics"],
+    premium: ["Priority marketplace slots", "Advertisement tools"],
+    premium_pro: ["Featured author badge", "Priority support"],
+  };
+  const PLANS = PLAN_ORDER.filter((k) => plans[k]).map((k) => ({
+    key: k,
+    label: plans[k].label,
+    price: plans[k].amount,
+    period: "/year",
+    features: [
+      plans[k].limit >= 9999 ? "Unlimited e-books" : `Up to ${plans[k].limit} e-books`,
+      ...featureMap[k],
+    ],
+    accent: k === "premium",
+  }));
   return (
     <div className="min-h-screen bg-[#F9F8F6] text-[#1A1F16]" style={{ fontFamily: "Work Sans, sans-serif" }}>
       <NavBar />
@@ -38,7 +59,7 @@ export default function Landing() {
             </div>
             <div className="grid grid-cols-3 gap-6 mt-14 pt-10 border-t border-[#1A1F16]/10 max-w-lg">
               <div><div className="text-3xl font-medium" style={{ fontFamily: "Cormorant Garamond, serif" }}>15%</div><div className="text-xs text-[#4A5546]">Platform fee only</div></div>
-              <div><div className="text-3xl font-medium" style={{ fontFamily: "Cormorant Garamond, serif" }}>₹19</div><div className="text-xs text-[#4A5546]">Reseller / month</div></div>
+              <div><div data-testid="hero-reseller-price" className="text-3xl font-medium" style={{ fontFamily: "Cormorant Garamond, serif" }}>₹{plans.reseller_monthly?.amount ?? "—"}</div><div className="text-xs text-[#4A5546]">Reseller / month</div></div>
               <div><div className="text-3xl font-medium" style={{ fontFamily: "Cormorant Garamond, serif" }}>Live</div><div className="text-xs text-[#4A5546]">Reader chat</div></div>
             </div>
           </div>
@@ -114,7 +135,7 @@ export default function Landing() {
                  className={`p-8 border ${p.accent ? "bg-[#1A1F16] text-[#F9F8F6] border-[#1A1F16]" : "bg-[#F0EBE1] border-[#1A1F16]/10"}`}>
               <div className={`text-xs uppercase tracking-[0.2em] mb-4 ${p.accent ? "text-[#C05A46]" : "text-[#C05A46]"}`}>{p.label}</div>
               <div className="flex items-baseline gap-1 mb-8">
-                <span className="text-5xl font-medium" style={{ fontFamily: "Cormorant Garamond, serif" }}>₹{p.price}</span>
+                <span data-testid={`plan-price-${p.key}`} className="text-5xl font-medium" style={{ fontFamily: "Cormorant Garamond, serif" }}>₹{p.price}</span>
                 <span className={`text-sm ${p.accent ? "text-[#F9F8F6]/70" : "text-[#4A5546]"}`}>{p.period}</span>
               </div>
               <ul className="space-y-3 mb-10">
@@ -134,7 +155,7 @@ export default function Landing() {
         <div className="mt-8 p-6 bg-[#F0EBE1] border border-[#1A1F16]/10 flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="text-xs uppercase tracking-[0.2em] text-[#C05A46] mb-1">Reseller Plan</div>
-            <div className="text-2xl font-medium" style={{ fontFamily: "Cormorant Garamond, serif" }}>₹19/month — unlock reselling</div>
+            <div data-testid="reseller-plan-price" className="text-2xl font-medium" style={{ fontFamily: "Cormorant Garamond, serif" }}>₹{plans.reseller_monthly?.amount ?? "—"}/month — unlock reselling</div>
           </div>
           <Link to="/signup" data-testid="reseller-plan-cta" className="bg-[#C05A46] text-[#F9F8F6] px-6 py-3 hover:bg-[#A04A3A] transition-colors">Join as Reseller</Link>
         </div>

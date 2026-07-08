@@ -1,0 +1,24 @@
+{
+  "summary": "Verified admin plan updates propagate correctly to Landing, Seller dashboard, and via GET /api/plans. Backend PUT /api/admin/plans/{key} works for growth, premium, reseller_monthly with immediate reflection in GET /api/plans (dict-keyed). Frontend E2E: admin logged in, edited growth to 299 in Plans tab, verified Landing (plan-price-growth='₹299', plan-price-premium='₹349', reseller-plan-price shows ₹19) and Seller dashboard (plan-price-growth='₹299/yr'). Restored growth to 199 via UI and confirmed refresh reflects it. All plan values restored to defaults (growth=199/10/365, premium=349/50/365, premium_pro=1499/9999/365, reseller_monthly=19/0/30).",
+  "tested_scope": ["backend", "frontend", "auth", "integration"],
+  "passed": [
+    "GET /api/plans returns dict keyed by plan key with amount/limit/duration_days/label for all 4 plans",
+    "Admin login (ankurpal7515@gmail.com) via /api/auth/login returns valid token",
+    "PUT /api/admin/plans/growth with {amount:249,limit:15,duration_days:400} -> 200; GET /api/plans reflects immediately",
+    "PUT /api/admin/plans/premium with {amount:449,limit:75} -> 200; reflected in GET /api/plans",
+    "PUT /api/admin/plans/reseller_monthly with {amount:29} -> 200; reflected in GET /api/plans",
+    "All backend plan values restored to defaults",
+    "Frontend admin Plans tab: edit growth to 299 saved successfully",
+    "Landing / shows data-testid=plan-price-growth='₹299' after admin edit",
+    "Landing / shows data-testid=plan-price-premium='₹349' matching DB",
+    "Landing / shows data-testid=reseller-plan-price with '₹19/month'",
+    "Seller signup with role=seller + accepted_terms works and lands on /seller",
+    "SellerDashboard shows data-testid=plan-price-growth='₹299/yr' after admin edit",
+    "Restore growth via admin UI to 199 reflected on Landing after refresh"
+  ],
+  "failed": [],
+  "action_items": [],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "retest_needed": false,
+  "full_testing_deferred": true
+}

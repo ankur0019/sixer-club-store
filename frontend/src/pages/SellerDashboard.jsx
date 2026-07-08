@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { AlertTriangle, Plus, Trophy, Edit3, Trash2, Link2 } from "lucide-react";
 import { Link } from "react-router-dom";
 
-const PLANS = [
+const _STATIC_FALLBACK = [
   { key: "growth", label: "Growth", price: 199, limit: 10 },
   { key: "premium", label: "Premium", price: 349, limit: 50 },
   { key: "premium_pro", label: "Premium Pro", price: 1499, limit: "Unlimited" },
@@ -19,6 +19,7 @@ export default function SellerDashboard() {
   const [stats, setStats] = useState(null);
   const [ebooks, setEbooks] = useState([]);
   const [leaders, setLeaders] = useState([]);
+  const [plansMap, setPlansMap] = useState({});
   const [showUpload, setShowUpload] = useState(false);
   const [form, setForm] = useState({ title: "", author: "", description: "", price: 99, category: "General" });
   const [cover, setCover] = useState(null);
@@ -29,8 +30,16 @@ export default function SellerDashboard() {
     try { const { data } = await api.get("/dashboard/seller"); setStats(data); } catch {}
     try { const { data } = await api.get("/my/ebooks"); setEbooks(data); } catch {}
     try { const { data } = await api.get("/leaderboard/sellers"); setLeaders(data); } catch {}
+    try { const { data } = await api.get("/plans"); setPlansMap(data); } catch {}
   };
   useEffect(() => { load(); }, []);
+
+  const PLANS = ["growth", "premium", "premium_pro"].filter((k) => plansMap[k]).map((k) => ({
+    key: k,
+    label: plansMap[k].label,
+    price: plansMap[k].amount,
+    limit: plansMap[k].limit >= 9999 ? "Unlimited" : plansMap[k].limit,
+  }));
 
   const atLimit = stats && stats.active_ebooks >= stats.upload_limit;
   const notSubscribed = stats && !stats.subscription_active;
@@ -112,12 +121,12 @@ export default function SellerDashboard() {
               const active = stats?.subscription_plan === p.key && stats?.subscription_active;
               return (
                 <div key={p.key} data-testid={`plan-${p.key}`}
-                  className={`p-6 border ${active ? "border-[#2D6A4F] bg-[#2D6A4F]/5" : "border-[#1A1F16]/10 bg-[#F0EBE1]"}`}>
-                  <div className="text-xs uppercase tracking-[0.2em] text-[#C05A46]">{p.label}</div>
-                  <div className="text-3xl font-medium my-3" style={{ fontFamily: "Cormorant Garamond, serif" }}>₹{p.price}<span className="text-sm text-[#4A5546]">/yr</span></div>
-                  <div className="text-sm text-[#4A5546] mb-6">Up to {p.limit} e-books</div>
+                  className={`p-6 border ${active ? "border-[#2D6A4F] bg-[#2D6A4F]/5" : "border-[#0E2F2F]/20 bg-[#E7DCC4]"}`}>
+                  <div className="text-xs uppercase tracking-[0.2em] text-[#0E2F2F]">{p.label}</div>
+                  <div data-testid={`plan-price-${p.key}`} className="text-3xl font-medium my-3 text-[#0E2F2F]" style={{ fontFamily: "Cormorant Garamond, serif" }}>₹{p.price}<span className="text-sm text-[#0E2F2F]/70">/yr</span></div>
+                  <div data-testid={`plan-limit-${p.key}`} className="text-sm text-[#0E2F2F]/70 mb-6">Up to {p.limit} e-books</div>
                   <button data-testid={`subscribe-${p.key}`} onClick={() => payForSubscription(p.key, user, refresh)}
-                    className="w-full bg-[#1A1F16] text-[#F9F8F6] py-3 hover:bg-[#C05A46] transition-colors">
+                    className="w-full bg-[#0E2F2F] text-white py-3 hover:bg-[#003333] transition-colors">
                     {active ? "Renew" : "Subscribe"}
                   </button>
                 </div>
