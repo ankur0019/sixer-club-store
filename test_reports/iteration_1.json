@@ -1,0 +1,36 @@
+{
+  "summary": "Backend smoke test for LibroEarn NEW features iteration: T&C signup enforcement, admin plan config, PDF ebook upload fix, profile/bank/avatar/withdraw endpoints, ebook edit/delete authorization, author page. All 20 targeted features verified via /app/tests/backend_new_features.py + /app/tests/backend_retest.py. Initial 4 failures were test-code issues (withdraw uses Form not JSON; PUT /ebooks returns {ok:true} so verify via GET; withdrawal balance computed from purchases.reseller_earning aggregate not user.total_earnings). After test corrections, all pass.",
+  "tested_scope": ["backend", "auth", "integration"],
+  "passed": [
+    "POST /auth/signup accepted_terms=false -> 400 with 'must accept the Terms & Privacy Policy'",
+    "POST /auth/signup accepted_terms=true -> 200 with token (seller/reseller)",
+    "POST /auth/login admin ankurpal7515@gmail.com -> 200 role=admin",
+    "GET /plans -> 200 with {growth, premium, premium_pro, reseller_monthly} each having amount+limit",
+    "PUT /admin/plans/growth {amount:249,limit:15,duration_days:365} -> 200 and GET /plans reflects new values",
+    "POST /ebooks with multipart PDF (CRITICAL FIX): 200, file_path=libroearn/ebooks/{seller}/{uuid}.pdf via Emergent object storage",
+    "PUT /profile updates name/bio/bank(account_holder,account_number,bank_name,ifsc) -> 200 with bank dict populated",
+    "POST /profile/avatar image upload -> 200 avatar_path=libroearn/avatars/{user}/{uuid}.png",
+    "GET /files/avatar/{user_id} -> 200 image bytes served",
+    "POST /withdraw with no bank saved -> 400 'Please save your bank details first' (form data)",
+    "POST /withdraw amount>balance -> 400 'Requested amount exceeds available balance ₹0.0'",
+    "POST /withdraw with sufficient reseller_earning -> 200 returns withdrawal object with id",
+    "GET /withdraw/mine -> 200 list of user's withdrawals",
+    "GET /admin/withdrawals as admin -> 200 array",
+    "POST /admin/withdrawals/{id} status=approved (form) -> 200",
+    "PUT /ebooks/{id} as owner {price:199,title:'New Title'} -> 200, GET verifies fields updated",
+    "PUT /ebooks/{id} by non-owner -> 403 'Not owner'",
+    "DELETE /ebooks/{id} as owner -> 200 and DB shows is_active=false",
+    "GET /authors/{seller_id} -> 200 with keys {author,ebooks,total_sales,total_books}",
+    "Existing endpoints intact: /dashboard/seller, /dashboard/reseller, /dashboard/admin, /leaderboard/sellers, /leaderboard/resellers, /ebooks"
+  ],
+  "failed": [],
+  "action_items": [
+    "NOTE: PUT /api/ebooks/{id} returns only {ok:true} not the updated ebook - frontend needs to re-fetch after update. Consider returning the updated ebook document for better DX.",
+    "NOTE: /api/withdraw uses form fields (amount) not JSON body - ensure frontend uses FormData. Same for /api/admin/withdrawals/{id} (status, admin_note as form)."
+  ],
+  "success_rate": {"backend": "100%", "frontend": "not tested"},
+  "retest_needed": false,
+  "full_testing_deferred": true,
+  "critical_fix_verified": "PDF upload via Emergent object storage now works end-to-end. file_path correctly saved on ebook document.",
+  "test_credentials_used": {"admin": "ankurpal7515@gmail.com / 1234Ankur!", "source": "/app/memory/test_credentials.md"}
+}
