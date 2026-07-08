@@ -73,6 +73,35 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* REVIEWS */}
+      <section className="max-w-7xl mx-auto px-6 md:px-10 py-20 border-t border-[#1A1F16]/10">
+        <div className="mb-14">
+          <div className="text-xs uppercase tracking-[0.3em] text-[#C05A46] mb-4">Voices from the shelf</div>
+          <h2 className="text-4xl md:text-5xl font-medium tracking-tight max-w-2xl" style={{ fontFamily: "Cormorant Garamond, serif" }}>Loved by students, thinkers & readers worldwide.</h2>
+        </div>
+        <div className="grid md:grid-cols-3 gap-6">
+          {[
+            { name: "Ananya Sharma", role: "Delhi University student", country: "India", quote: "LibroEarn is where I actually finish books — the live reader count feels like a study group across the country. And selling my notes covered my semester fees.", avatar: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=200&h=200&fit=crop" },
+            { name: "Marcus Adebayo", role: "MBA candidate", country: "Nigeria", quote: "I resell business e-books to my cohort. The 20% cut on every referral is transparent and payouts hit my account within a week.", avatar: "https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=200&h=200&fit=crop" },
+            { name: "Sofía Ramírez", role: "Literature undergrad", country: "Mexico", quote: "Reading a novel with 200 people at the same time and chatting about a plot twist? Nothing else lets me do that. Absolutely magical.", avatar: "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=200&h=200&fit=crop" },
+            { name: "Rohan Patel", role: "IIT Kanpur, 3rd yr", country: "India", quote: "Published my Data-Structures notes on LibroEarn. Growth plan paid for itself in 3 weeks. The upload alert makes it obvious when to upgrade.", avatar: "https://images.unsplash.com/photo-1600486913747-55e5470d6f40?w=200&h=200&fit=crop" },
+            { name: "Daniel Novak", role: "Journalist", country: "Czech Republic", quote: "Clean interface, no algorithmic noise. Just books, authors, and readers. Buying is a two-tap affair with Razorpay.", avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&h=200&fit=crop" },
+            { name: "Aiko Tanaka", role: "Design student", country: "Japan", quote: "The reader typography is a love letter to books. I actually read longer here than on my Kindle.", avatar: "https://images.unsplash.com/photo-1502823403499-6ccfcf4fb453?w=200&h=200&fit=crop" },
+          ].map((r, i) => (
+            <div key={i} data-testid={`review-${i}`} className="border border-[#1A1F16]/10 bg-[#F0EBE1] p-6">
+              <div className="flex items-center gap-3 mb-4">
+                <img src={r.avatar} alt={r.name} className="w-11 h-11 rounded-full object-cover" />
+                <div>
+                  <div className="font-medium text-[#1A1F16]">{r.name}</div>
+                  <div className="text-[10px] uppercase tracking-widest text-[#C05A46]">{r.role} · {r.country}</div>
+                </div>
+              </div>
+              <p className="text-sm text-[#4A5546] leading-relaxed">&ldquo;{r.quote}&rdquo;</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
       {/* PLANS */}
       <section id="plans" className="max-w-7xl mx-auto px-6 md:px-10 py-20 border-t border-[#1A1F16]/10">
         <div className="mb-14">

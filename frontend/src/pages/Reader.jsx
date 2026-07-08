@@ -17,6 +17,9 @@ export default function Reader() {
   const wsRef = useRef(null);
   const scrollRef = useRef(null);
   const [pdfBlob, setPdfBlob] = useState(null);
+  const [typing, setTyping] = useState([]); // list of names typing
+  const typingTimerRef = useRef(null);
+  const reconnectRef = useRef(0);
 
   useEffect(() => {
     (async () => {
@@ -45,17 +48,39 @@ export default function Reader() {
 
   useEffect(() => {
     if (!user) return;
-    const token = localStorage.getItem("le_token");
-    const ws = new WebSocket(`${WS_URL}/ws/read/${id}?token=${token}`);
-    wsRef.current = ws;
-    ws.onmessage = (ev) => {
-      const msg = JSON.parse(ev.data);
-      if (msg.type === "count") setCount(msg.count);
-      else if (msg.type === "chat") setMessages((m) => [...m, msg]);
+    let closed = false;
+    const connect = () => {
+      const token = localStorage.getItem("le_token");
+      const ws = new WebSocket(`${WS_URL}/ws/read/${id}?token=${token}`);
+      wsRef.current = ws;
+      ws.onopen = () => { reconnectRef.current = 0; };
+      ws.onmessage = (ev) => {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === "count") setCount(msg.count);
+        else if (msg.type === "chat") setMessages((m) => [...m, msg]);
+        else if (msg.type === "typing" && msg.user_id !== user.id) {
+          setTyping((t) => t.includes(msg.user_name) ? t : [...t, msg.user_name]);
+          setTimeout(() => setTyping((t) => t.filter((n) => n !== msg.user_name)), 3000);
+        }
+      };
+      ws.onclose = () => {
+        if (!closed) {
+          const delay = Math.min(1000 * 2 ** reconnectRef.current, 15000);
+          reconnectRef.current += 1;
+          setTimeout(connect, delay);
+        }
+      };
     };
-    ws.onclose = () => {};
-    return () => { try { ws.close(); } catch {} };
+    connect();
+    return () => { closed = true; try { wsRef.current?.close(); } catch {} };
   }, [id, user]);
+
+  const onType = () => {
+    if (!wsRef.current || wsRef.current.readyState !== 1) return;
+    if (typingTimerRef.current) return;
+    try { wsRef.current.send(JSON.stringify({ type: "typing" })); } catch {}
+    typingTimerRef.current = setTimeout(() => { typingTimerRef.current = null; }, 1500);
+  };
 
   useEffect(() => { scrollRef.current?.scrollTo(0, scrollRef.current.scrollHeight); }, [messages]);
 
@@ -119,10 +144,15 @@ export default function Reader() {
             ))}
           </div>
           <form onSubmit={send} className="p-3 border-t border-[#1A1F16]/10 flex gap-2">
-            <input data-testid="chat-input" value={text} onChange={(e) => setText(e.target.value)} maxLength={500}
+            <input data-testid="chat-input" value={text} onChange={(e) => { setText(e.target.value); onType(); }} maxLength={500}
               placeholder="Text only — no photos/videos" className="flex-1 bg-transparent border-b border-[#1A1F16]/20 focus:border-[#C05A46] outline-none px-1 py-2 text-sm" />
             <button data-testid="chat-send" className="p-2 bg-[#C05A46] text-[#F9F8F6] hover:bg-[#A04A3A]"><Send size={16} strokeWidth={1.5} /></button>
           </form>
+          {typing.length > 0 && (
+            <div data-testid="typing-indicator" className="px-4 pb-2 text-[10px] uppercase tracking-widest text-[#C05A46] italic">
+              {typing.slice(0, 2).join(", ")} typing…
+            </div>
+          )}
         </aside>
       ) : (
         <button data-testid="chat-open" onClick={() => setChatOpen(true)} className="fixed right-4 bottom-4 bg-[#1A1F16] text-[#F9F8F6] p-3 z-30 hover:bg-[#C05A46]">

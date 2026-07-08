@@ -653,6 +653,8 @@ async def ws_reader(websocket: WebSocket, ebook_id: str, token: str = Query(...)
                 cm = ChatMessage(ebook_id=ebook_id, user_id=user_id, user_name=user_name, text=text)
                 await db.chat_messages.insert_one(cm.model_dump())
                 await manager.broadcast(ebook_id, {"type": "chat", **cm.model_dump()})
+            elif msg.get("type") == "typing":
+                await manager.broadcast(ebook_id, {"type": "typing", "user_id": user_id, "user_name": user_name})
             elif msg.get("type") == "ping":
                 await manager.broadcast_count(ebook_id)
     except WebSocketDisconnect:

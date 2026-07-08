@@ -49,9 +49,14 @@ export default function ResellerDashboard() {
     <div className="min-h-screen bg-[#F3E1DC]" style={{ fontFamily: "Work Sans, sans-serif" }}>
       <NavBar />
       <div className="max-w-7xl mx-auto px-6 md:px-10 py-12">
-        <div className="mb-10">
-          <div className="text-xs uppercase tracking-[0.3em] text-[#8C5548] mb-2">Reseller Ledger</div>
-          <h1 className="text-4xl md:text-5xl font-medium tracking-tight text-[#8C5548]" style={{ fontFamily: "Cormorant Garamond, serif" }}>Hello, {user?.name}</h1>
+        <div className="flex items-center gap-5 mb-10">
+          <div className="w-16 h-16 rounded-full overflow-hidden bg-[#F1D4CE] border border-[#8C5548]/20 flex items-center justify-center text-2xl text-[#8C5548]" style={{ fontFamily: "Cormorant Garamond, serif" }}>
+            {user?.avatar_path ? <img src={`${process.env.REACT_APP_BACKEND_URL}/api/files/avatar/${user.id}`} alt={user.name} className="w-full h-full object-cover" /> : user?.name?.[0]}
+          </div>
+          <div>
+            <div className="text-xs uppercase tracking-[0.3em] text-[#8C5548] mb-2">Reseller Ledger</div>
+            <h1 className="text-4xl md:text-5xl font-medium tracking-tight text-[#8C5548]" style={{ fontFamily: "Cormorant Garamond, serif" }}>Hello, {user?.name}</h1>
+          </div>
         </div>
 
         {notSubscribed && (
