@@ -385,16 +385,21 @@ async def subscribe_verify(
 # --- RAZORPAY: PURCHASE EBOOK ---
 @api.post("/purchase/create-order")
 async def purchase_create(ebook_id: str = Form(...), reseller_id: Optional[str] = Form(None),
+                          link_code: Optional[str] = Form(None),
                           payload: dict = Depends(get_current_user_payload)):
     ebook = await db.ebooks.find_one({"id": ebook_id}, {"_id": 0})
     if not ebook:
         raise HTTPException(status_code=404, detail="Ebook not found")
-    # prevent duplicate purchase
     existing = await db.purchases.find_one({"ebook_id": ebook_id, "buyer_id": payload["sub"], "status": "paid"})
     if existing:
         raise HTTPException(status_code=400, detail="Already purchased")
+    link = None
+    if link_code:
+        link = await db.reseller_links.find_one({"code": link_code}, {"_id": 0})
+        if link:
+            reseller_id = link["reseller_id"]
 
-    amount = ebook["price"]
+    amount = link["total_price"] if link else ebook["price"]
     amount_paise = int(amount * 100)
     order = razor.order.create({
         "amount": amount_paise, "currency": "INR",
@@ -404,8 +409,14 @@ async def purchase_create(ebook_id: str = Form(...), reseller_id: Optional[str] 
     })
 
     commission = round(amount * COMMISSION, 2)
-    if reseller_id:
-        # 15% to platform, split remainder: 60% seller, 25% reseller (of gross), or configurable
+    if link:
+        # 15% of gross to platform; reseller keeps their margin; seller gets base minus platform's share of base
+        reseller_earning = round(link["margin"], 2)
+        base_after_commission = round(ebook["price"] - (ebook["price"] * COMMISSION), 2)
+        seller_earning = base_after_commission
+        # recompute commission = amount - (seller + reseller) to always net 15% of gross
+        commission = round(amount - seller_earning - reseller_earning, 2)
+    elif reseller_id:
         reseller_earning = round(amount * 0.20, 2)
         seller_earning = round(amount - commission - reseller_earning, 2)
     else:
@@ -900,6 +911,84 @@ async def admin_update_plan(plan_key: str, body: PlanUpdate, payload: dict = Dep
 
 
 # --- Plans info ---
+import secrets
+
+
+class ResellerLinkCreate(BaseModel):
+    ebook_id: str
+    margin: float
+
+
+@api.post("/reseller/links")
+async def create_reseller_link(body: ResellerLinkCreate, payload: dict = Depends(require_role("reseller"))):
+    u = await db.users.find_one({"id": payload["sub"]}, {"_id": 0})
+    if not u.get("subscription_active"):
+        raise HTTPException(status_code=402, detail="Reseller subscription required (₹19/mo)")
+    ebook = await db.ebooks.find_one({"id": body.ebook_id, "is_active": True}, {"_id": 0})
+    if not ebook:
+        raise HTTPException(status_code=404, detail="E-book not found")
+    if body.margin < 0:
+        raise HTTPException(status_code=400, detail="Margin must be >= 0")
+    code = secrets.token_urlsafe(6).replace("-", "").replace("_", "")[:8]
+    doc = {"id": str(uuid.uuid4()), "code": code, "reseller_id": payload["sub"], "reseller_name": u["name"],
+           "ebook_id": body.ebook_id, "ebook_title": ebook["title"], "base_price": ebook["price"],
+           "margin": body.margin, "total_price": ebook["price"] + body.margin,
+           "clicks": 0, "conversions": 0, "created_at": datetime.now(timezone.utc).isoformat()}
+    await db.reseller_links.insert_one(doc)
+    return {**doc, "checkout_url": f"/checkout/{code}"}
+
+
+@api.get("/reseller/links/mine")
+async def my_links(payload: dict = Depends(require_role("reseller"))):
+    return await db.reseller_links.find({"reseller_id": payload["sub"]}, {"_id": 0}).sort("created_at", -1).to_list(200)
+
+
+@api.get("/checkout/{code}")
+async def checkout_info(code: str):
+    link = await db.reseller_links.find_one({"code": code}, {"_id": 0})
+    if not link:
+        raise HTTPException(status_code=404, detail="Invalid link")
+    await db.reseller_links.update_one({"code": code}, {"$inc": {"clicks": 1}})
+    ebook = await db.ebooks.find_one({"id": link["ebook_id"]}, {"_id": 0}) or {}
+    return {"ebook_id": link["ebook_id"], "ebook_title": link["ebook_title"], "author": ebook.get("author", ""),
+            "description": ebook.get("description", ""), "total_price": link["total_price"],
+            "reseller_id": link["reseller_id"], "code": code}
+
+
+# --- EVENTS ---
+class EventCreate(BaseModel):
+    title: str
+    banner_url: str = ""
+    click_url: str = ""
+    start_at: str
+    end_at: str
+    active: bool = True
+
+
+@api.post("/admin/events")
+async def create_event(body: EventCreate, payload: dict = Depends(require_role("admin"))):
+    doc = {"id": str(uuid.uuid4()), **body.model_dump(), "created_at": datetime.now(timezone.utc).isoformat()}
+    await db.events.insert_one(doc)
+    return {k: v for k, v in doc.items() if k != "_id"}
+
+
+@api.get("/admin/events")
+async def list_events_admin(payload: dict = Depends(require_role("admin"))):
+    return await db.events.find({}, {"_id": 0}).sort("created_at", -1).to_list(100)
+
+
+@api.delete("/admin/events/{eid}")
+async def delete_event(eid: str, payload: dict = Depends(require_role("admin"))):
+    await db.events.delete_one({"id": eid})
+    return {"ok": True}
+
+
+@api.get("/events/active")
+async def active_events():
+    now = datetime.now(timezone.utc).isoformat()
+    return await db.events.find({"active": True, "start_at": {"$lte": now}, "end_at": {"$gte": now}}, {"_id": 0}).to_list(20)
+
+
 @api.get("/plans")
 async def get_plans():
     plans = await db.plans.find({}, {"_id": 0}).to_list(20)

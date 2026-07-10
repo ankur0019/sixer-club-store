@@ -16,6 +16,7 @@ import AdminDashboard from "./pages/AdminDashboard";
 import Leaderboards from "./pages/Leaderboards";
 import Profile from "./pages/Profile";
 import AuthorPage from "./pages/AuthorPage";
+import Checkout from "./pages/Checkout";
 
 import "./App.css";
 
@@ -32,6 +33,7 @@ export default function App() {
           <Route path="/book/:id" element={<EbookDetail />} />
           <Route path="/leaderboards" element={<Leaderboards />} />
           <Route path="/author/:id" element={<AuthorPage />} />
+          <Route path="/checkout/:code" element={<Checkout />} />
           <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
           <Route path="/reader/:id" element={<ProtectedRoute><Reader /></ProtectedRoute>} />
           <Route path="/seller" element={<ProtectedRoute roles={["seller"]}><SellerDashboard /></ProtectedRoute>} />

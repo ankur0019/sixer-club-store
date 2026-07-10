@@ -1,0 +1,45 @@
+{
+  "summary": "Phase B iteration 1 backend testing: reseller links and events endpoints. Found critical serialization bug in POST /api/reseller/links and POST /api/admin/events returning 500 (link is actually inserted in Mongo, but response fails). Split math and other flows blocked by this. Admin auth, events GET/DELETE, active window filter, non-admin 403 gating, subscription/margin validation all pass.",
+  "tested_scope": ["backend"],
+  "passed": [
+    "Admin login (ankurpal7515@gmail.com)",
+    "POST /api/reseller/links returns 402 without subscription",
+    "POST /api/reseller/links returns 400 for margin=-1",
+    "GET /api/checkout/BADCODE returns 404",
+    "GET /api/events/active includes active event within window",
+    "GET /api/events/active excludes when active=false",
+    "Non-admin POST /api/admin/events returns 403",
+    "Non-admin DELETE /api/admin/events/{id} returns 403",
+    "Admin DELETE /api/admin/events/{id} removes doc",
+    "Regression: GET /api/plans works",
+    "Regression: GET /api/dashboard/admin works",
+    "Regression: POST /api/auth/login works"
+  ],
+  "failed": [
+    {
+      "area": "POST /api/reseller/links (valid path)",
+      "issue": "Returns 500 Internal Server Error even though the reseller_link doc IS inserted into MongoDB. Root cause: `await db.reseller_links.insert_one(doc)` mutates `doc` in-place by adding Mongo `_id` (ObjectId). The subsequent `return {**doc, 'checkout_url': ...}` then fails FastAPI's jsonable_encoder with: TypeError(\"'ObjectId' object is not iterable\"). Client cannot obtain code/checkout_url; only sees 500.",
+      "evidence": "Backend traceback: fastapi/encoders.py line 322 -> TypeError 'ObjectId' object is not iterable. Verified via GET /reseller/links/mine that link was persisted after the 500.",
+      "priority": "HIGH"
+    },
+    {
+      "area": "POST /api/admin/events response body",
+      "issue": "Same class of bug latent: create_event does `await db.events.insert_one(doc)` then returns `{k:v for k,v in doc.items() if k != '_id'}`. This time it works because the return builds a fresh dict excluding _id. NOT failing, but same pattern used inconsistently — flagged for consistency.",
+      "evidence": "See server.py lines 968-972 vs 922-938.",
+      "priority": "LOW"
+    },
+    {
+      "area": "GET /api/reseller/links/mine and POST /api/purchase/create-order split math",
+      "issue": "Could not fully validate downstream: mine list & purchase split math tests depend on the create-link 200 response returning `code`. Since client got 500, downstream steps were partially skipped. The mine endpoint itself did return 200 with the persisted link code, so the endpoint appears functional — but split-math verification for purchase/create-order with link_code was not run end-to-end due to the create-link 500 blocker.",
+      "evidence": "purchase_link_splits check absent in results because `link` var was None after 500.",
+      "priority": "HIGH"
+    }
+  ],
+  "action_items": [
+    "Fix POST /api/reseller/links: don't spread the just-inserted `doc` into the response. Either (a) build the response from explicit fields like the events endpoint does, e.g. `return {k:v for k,v in doc.items() if k != '_id', 'checkout_url': ...}`, or (b) pass a copy to insert_one, or (c) pop `_id` before returning.",
+    "Re-run split-math verification for POST /api/purchase/create-order with link_code=... to confirm reseller_earning=margin, seller_earning=round(base*0.85,2), commission=amount-seller-reseller."
+  ],
+  "success_rate": {"backend": "80%", "frontend": "n/a"},
+  "retest_needed": true,
+  "full_testing_deferred": true
+}
