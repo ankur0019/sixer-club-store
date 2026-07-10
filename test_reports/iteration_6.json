@@ -1,0 +1,15 @@
+{
+  "summary": "Retest of the two previously failing endpoints after backend restart. Fix (dict(doc) copy before insert_one on server.py:937) is now applied and verified. Both endpoints work as expected.",
+  "tested_scope": ["backend"],
+  "passed": [
+    "POST /api/reseller/links (happy path, margin=20) -> 200 with code=6vXVD41, checkout_url=/checkout/6vXVD41, total_price=120",
+    "GET /api/reseller/links/mine -> 200, returns array (count=2)",
+    "POST /api/purchase/create-order with link_code -> 200, order created; DB-persisted purchase shows amount=120, seller_earning=85, reseller_earning=20, platform_commission=15 (matches expected split: reseller=margin, seller=base*0.85, commission=amount-seller-reseller)"
+  ],
+  "failed": [],
+  "action_items": [],
+  "success_rate": {"backend": "100%", "frontend": "n/a"},
+  "retest_needed": false,
+  "full_testing_deferred": true,
+  "notes": "Used seeded reseller_t@test.com (subscription_active=true) with password reset to Password123 for the test. Split-math fields (seller_earning/reseller_earning/platform_commission) are not returned in create-order response by design; they are persisted on the Purchase document. Verified via direct DB query on the purchases collection."
+}

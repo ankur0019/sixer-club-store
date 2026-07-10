@@ -934,7 +934,7 @@ async def create_reseller_link(body: ResellerLinkCreate, payload: dict = Depends
            "ebook_id": body.ebook_id, "ebook_title": ebook["title"], "base_price": ebook["price"],
            "margin": body.margin, "total_price": ebook["price"] + body.margin,
            "clicks": 0, "conversions": 0, "created_at": datetime.now(timezone.utc).isoformat()}
-    await db.reseller_links.insert_one(doc)
+    await db.reseller_links.insert_one(dict(doc))
     return {**doc, "checkout_url": f"/checkout/{code}"}
 
 
@@ -968,8 +968,8 @@ class EventCreate(BaseModel):
 @api.post("/admin/events")
 async def create_event(body: EventCreate, payload: dict = Depends(require_role("admin"))):
     doc = {"id": str(uuid.uuid4()), **body.model_dump(), "created_at": datetime.now(timezone.utc).isoformat()}
-    await db.events.insert_one(doc)
-    return {k: v for k, v in doc.items() if k != "_id"}
+    await db.events.insert_one(dict(doc))
+    return doc
 
 
 @api.get("/admin/events")
