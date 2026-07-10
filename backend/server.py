@@ -23,10 +23,11 @@ from models import (
     Ad, AdCreate, ChatMessage, LogEntry, PLAN_CATALOG,
     WithdrawRequest, BankAccount,
 )
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr
 from auth import hash_password, verify_password, create_access_token, get_current_user_payload, require_role, decode_token
 from storage import init_storage, put_object, get_object, APP_NAME
 from ws_manager import manager
+from email_otp import create_and_send_otp, verify_otp
 
 # --- Setup ---
 mongo_url = os.environ['MONGO_URL']
@@ -102,26 +103,74 @@ async def shutdown():
 
 
 # --- AUTH ---
+@api.post("/auth/request-signup-otp")
+async def request_signup_otp(email: str = Form(...)):
+    exists = await db.users.find_one({"email": email})
+    if exists:
+        raise HTTPException(status_code=400, detail="Email already registered")
+    await create_and_send_otp(db, email, "signup")
+    return {"ok": True, "message": "Verification code sent to your email"}
+
+
 @api.post("/auth/signup")
 async def signup(payload: SignupPayload):
     if payload.role not in ("seller", "reseller"):
         raise HTTPException(status_code=400, detail="Invalid role")
     if not payload.accepted_terms:
         raise HTTPException(status_code=400, detail="You must accept the Terms & Privacy Policy")
+    if not getattr(payload, "otp_code", None):
+        raise HTTPException(status_code=400, detail="Email verification OTP required")
+    ok = await verify_otp(db, payload.email, "signup", payload.otp_code)
+    if not ok:
+        raise HTTPException(status_code=400, detail="Invalid or expired verification code")
     exists = await db.users.find_one({"email": payload.email})
     if exists:
         raise HTTPException(status_code=400, detail="Email already registered")
     u = User(
-        email=payload.email,
-        name=payload.name,
-        password_hash=hash_password(payload.password),
-        role=payload.role,
+        email=payload.email, name=payload.name,
+        password_hash=hash_password(payload.password), role=payload.role,
         accepted_terms_at=datetime.now(timezone.utc).isoformat(),
     )
     await db.users.insert_one(u.model_dump())
     await log_action("signup", u.id, u.email, f"Role: {u.role}")
     token = create_access_token(u.id, u.role, u.email)
     return {"token": token, "user": user_to_public(u.model_dump()).model_dump()}
+
+
+@api.delete("/admin/ads/{ad_id}")
+async def admin_delete_ad(ad_id: str, payload: dict = Depends(require_role("admin"))):
+    await db.ads.delete_one({"id": ad_id})
+    await log_action("admin_ad_deleted", payload["sub"], payload["email"], ad_id)
+    return {"ok": True}
+
+
+class AdminAccountUpdate(BaseModel):
+    email: Optional[EmailStr] = None
+    current_password: str
+    new_password: Optional[str] = None
+
+
+@api.put("/admin/account")
+async def admin_update_account(body: AdminAccountUpdate, payload: dict = Depends(require_role("admin"))):
+    u = await db.users.find_one({"id": payload["sub"]}, {"_id": 0})
+    if not verify_password(body.current_password, u["password_hash"]):
+        raise HTTPException(status_code=401, detail="Current password incorrect")
+    updates = {}
+    if body.email and body.email != u["email"]:
+        if await db.users.find_one({"email": body.email}):
+            raise HTTPException(status_code=400, detail="Email already in use")
+        updates["email"] = body.email
+    if body.new_password:
+        if len(body.new_password) < 6:
+            raise HTTPException(status_code=400, detail="Password must be 6+ characters")
+        updates["password_hash"] = hash_password(body.new_password)
+    if updates:
+        await db.users.update_one({"id": payload["sub"]}, {"$set": updates})
+    await log_action("admin_account_updated", payload["sub"], payload["email"], f"fields: {list(updates.keys())}")
+    new_email = updates.get("email", u["email"])
+    token = create_access_token(payload["sub"], "admin", new_email)
+    u2 = await db.users.find_one({"id": payload["sub"]}, {"_id": 0})
+    return {"token": token, "user": user_to_public(u2).model_dump()}
 
 
 @api.post("/auth/login")
@@ -693,9 +742,15 @@ async def get_avatar(user_id: str):
     return Response(content=data, media_type=ct or "image/png")
 
 
-class ProfileUpdate(BankAccount):
+class ProfileUpdate(BaseModel):
     name: Optional[str] = None
     bio: Optional[str] = None
+    account_holder: Optional[str] = None
+    account_number: Optional[str] = None
+    bank_name: Optional[str] = None
+    ifsc: Optional[str] = None
+    upi_id: Optional[str] = None
+    otp_code: Optional[str] = None
 
 
 @api.put("/profile")
@@ -703,13 +758,29 @@ async def update_profile(payload_body: ProfileUpdate, payload: dict = Depends(ge
     updates = {}
     if payload_body.name is not None: updates["name"] = payload_body.name
     if payload_body.bio is not None: updates["bio"] = payload_body.bio
-    bank = {k: v for k, v in payload_body.model_dump().items() if k in ("account_holder", "account_number", "bank_name", "ifsc")}
-    if any(bank.values()):
-        updates["bank"] = bank
+    bank_fields = {k: getattr(payload_body, k) for k in ("account_holder", "account_number", "bank_name", "ifsc", "upi_id")
+                   if getattr(payload_body, k) is not None}
+    if bank_fields:
+        # OTP required to update bank
+        if not payload_body.otp_code:
+            raise HTTPException(status_code=400, detail="OTP required to save bank/UPI details")
+        ok = await verify_otp(db, payload["email"], "bank", payload_body.otp_code)
+        if not ok:
+            raise HTTPException(status_code=400, detail="Invalid or expired OTP")
+        u = await db.users.find_one({"id": payload["sub"]}, {"_id": 0})
+        current = u.get("bank") or {}
+        current.update(bank_fields)
+        updates["bank"] = current
     if updates:
         await db.users.update_one({"id": payload["sub"]}, {"$set": updates})
     u = await db.users.find_one({"id": payload["sub"]}, {"_id": 0})
     return user_to_public(u).model_dump()
+
+
+@api.post("/profile/bank/request-otp")
+async def bank_request_otp(payload: dict = Depends(get_current_user_payload)):
+    await create_and_send_otp(db, payload["email"], "bank")
+    return {"ok": True, "message": "OTP sent to your email"}
 
 
 @api.post("/withdraw")

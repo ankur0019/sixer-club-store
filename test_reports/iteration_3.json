@@ -1,0 +1,28 @@
+{
+  "summary": "Phase A backend testing: email OTP signup, bank/UPI OTP-gated save, admin ad-delete and admin account update. 23/23 relevant checks passed. Read OTPs directly from db.otps to simulate email flow. Admin creds successfully rotated (email + password) and reset back to defaults. Reported bank-save 500 crash is fixed.",
+  "tested_scope": ["backend", "auth", "integration"],
+  "passed": [
+    "POST /api/auth/request-signup-otp returns 200 and stores OTP in db.otps",
+    "POST /api/auth/signup without otp_code -> 400 'Email verification OTP required'",
+    "POST /api/auth/signup with invalid otp_code -> 400 'Invalid or expired verification code'",
+    "POST /api/auth/signup with valid OTP + accepted_terms + role=reseller returns token+user",
+    "Signup OTP consumed (deleted) from db.otps after successful signup",
+    "POST /api/auth/request-signup-otp for already-registered email -> 400 'Email already registered'",
+    "PUT /api/profile with only {name,bio} succeeds without OTP",
+    "PUT /api/profile with bank fields but no otp_code -> 400 'OTP required to save bank/UPI details'",
+    "POST /api/profile/bank/request-otp (authenticated) -> 200 and OTP stored with purpose=bank",
+    "PUT /api/profile with bank fields + valid bank OTP saves bank without crash (Cloudflare/500 bug fixed)",
+    "PUT /api/profile with upi_id + valid OTP saves upi_id inside user.bank",
+    "Admin DELETE /api/admin/ads/{ad_id} removes ad from db.ads",
+    "Admin PUT /api/admin/account with wrong current_password -> 401",
+    "Admin PUT /api/admin/account with correct pass + new_password returns new token; login with new password works; reset back to '1234Ankur!' succeeds",
+    "Admin PUT /api/admin/account with new email updates account; revert back to ankurpal7515@gmail.com succeeds",
+    "Regression: GET /api/plans returns dict of 4 plans; GET /api/ebooks 200; admin login works"
+  ],
+  "failed": [],
+  "action_items": [],
+  "success_rate": {"backend": "100%", "frontend": "not tested"},
+  "retest_needed": false,
+  "full_testing_deferred": true,
+  "notes": "Admin credentials confirmed reset to ankurpal7515@gmail.com / 1234Ankur! at end of test. Test script at /app/tests/phase_a_test.py. One extra probe I made (GET /admin/dashboard) 404'd because the real endpoint is /dashboard/admin — not a Phase A concern."
+}

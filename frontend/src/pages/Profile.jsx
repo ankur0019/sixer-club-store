@@ -7,10 +7,12 @@ import { Camera, Landmark, Wallet } from "lucide-react";
 
 export default function Profile() {
   const { user, refresh } = useAuth();
-  const [form, setForm] = useState({ name: "", bio: "", account_holder: "", account_number: "", bank_name: "", ifsc: "" });
+  const [form, setForm] = useState({ name: "", bio: "", account_holder: "", account_number: "", bank_name: "", ifsc: "", upi_id: "" });
   const [avatarBust, setAvatarBust] = useState(Date.now());
   const [amount, setAmount] = useState(100);
   const [withdrawals, setWithdrawals] = useState([]);
+  const [bankOtp, setBankOtp] = useState("");
+  const [bankOtpSent, setBankOtpSent] = useState(false);
 
   useEffect(() => {
     if (user) {
@@ -21,6 +23,7 @@ export default function Profile() {
         account_number: user.bank?.account_number || "",
         bank_name: user.bank?.bank_name || "",
         ifsc: user.bank?.ifsc || "",
+        upi_id: user.bank?.upi_id || "",
       });
     }
     if (user && user.role !== "admin") {
@@ -40,12 +43,30 @@ export default function Profile() {
   const save = async (e) => {
     e.preventDefault();
     try {
-      await api.put("/profile", form);
+      const body = { name: form.name, bio: form.bio };
+      const bankTouched = ["account_holder","account_number","bank_name","ifsc","upi_id"].some(k => form[k]);
+      if (bankTouched && user?.role !== "admin") {
+        if (!bankOtp || bankOtp.length !== 6) { toast.error("Enter the 6-digit OTP sent to your email to save bank details"); return; }
+        Object.assign(body, {
+          account_holder: form.account_holder, account_number: form.account_number,
+          bank_name: form.bank_name, ifsc: form.ifsc, upi_id: form.upi_id, otp_code: bankOtp,
+        });
+      }
+      await api.put("/profile", body);
       toast.success("Profile saved");
+      setBankOtp(""); setBankOtpSent(false);
       await refresh();
     } catch (err) {
       toast.error(err.response?.data?.detail || "Save failed");
     }
+  };
+
+  const requestBankOtp = async () => {
+    try {
+      await api.post("/profile/bank/request-otp");
+      setBankOtpSent(true);
+      toast.success("OTP sent to your email");
+    } catch (err) { toast.error("Failed to send OTP"); }
   };
 
   const onAvatar = async (e) => {
@@ -120,6 +141,7 @@ export default function Profile() {
                 { k: "account_number", label: "Account Number" },
                 { k: "bank_name", label: "Bank Name" },
                 { k: "ifsc", label: "IFSC Code" },
+                { k: "upi_id", label: "UPI ID" },
               ].map((f) => (
                 <div key={f.k}>
                   <label className={`text-xs uppercase tracking-[0.2em] ${theme.label}`}>{f.label}</label>
@@ -127,6 +149,17 @@ export default function Profile() {
                     className="bg-transparent border-b border-black/20 focus:border-current outline-none w-full py-2 mt-1" />
                 </div>
               ))}
+              <div className="flex items-end gap-3 pt-2 border-t border-black/10">
+                <div className="flex-1">
+                  <label className={`text-xs uppercase tracking-[0.2em] ${theme.label}`}>Bank OTP (from email)</label>
+                  <input data-testid="bank-otp" value={bankOtp} onChange={(e) => setBankOtp(e.target.value.replace(/\D/g,"").slice(0,6))}
+                    placeholder="6-digit code" className="bg-transparent border-b border-black/20 focus:border-current outline-none w-full py-2 mt-1 tracking-widest" />
+                </div>
+                <button type="button" data-testid="send-bank-otp" onClick={requestBankOtp}
+                  className={`${theme.primary} text-white px-4 py-2 text-xs uppercase tracking-widest`}>
+                  {bankOtpSent ? "Resend" : "Send OTP"}
+                </button>
+              </div>
             </>
           )}
 

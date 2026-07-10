@@ -17,21 +17,39 @@ const TERMS_TEXT = `LibroEarn Terms of Service & Privacy Policy
 9. LibroEarn reserves the right to update these terms; continued use constitutes acceptance.
 `;
 
+import api from "../lib/api";
+
 export default function Signup() {
   const [form, setForm] = useState({ name: "", email: "", password: "", role: "reseller" });
   const [busy, setBusy] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
+  const [otpSent, setOtpSent] = useState(false);
+  const [otp, setOtp] = useState("");
+  const [otpBusy, setOtpBusy] = useState(false);
   const nav = useNavigate();
   const { signup } = useAuth();
+
+  const requestOtp = async () => {
+    if (!form.email) { toast.error("Enter email first"); return; }
+    setOtpBusy(true);
+    try {
+      const fd = new FormData(); fd.append("email", form.email);
+      await api.post("/auth/request-signup-otp", fd);
+      setOtpSent(true);
+      toast.success("Verification code sent to your email");
+    } catch (e) { toast.error(e.response?.data?.detail || "Failed to send OTP"); }
+    finally { setOtpBusy(false); }
+  };
 
   const submit = async (e) => {
     e.preventDefault();
     if (!accepted) { toast.error("Please accept the Terms & Privacy Policy"); return; }
+    if (!otp || otp.length !== 6) { toast.error("Enter the 6-digit code sent to your email"); return; }
     setBusy(true);
     try {
-      const u = await signup({ ...form, accepted_terms: true });
-      toast.success(`Account created — welcome, ${u.name}`);
+      const u = await signup({ ...form, accepted_terms: true, otp_code: otp });
+      toast.success(`Welcome, ${u.name}`);
       nav(u.role === "seller" ? "/seller" : "/reseller");
     } catch (err) {
       toast.error(err.response?.data?.detail || "Signup failed");
@@ -74,6 +92,19 @@ export default function Signup() {
             <label className="text-xs uppercase tracking-[0.2em] text-[#C05A46]">Password</label>
             <input data-testid="signup-password" type="password" required minLength={6} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })}
               className="bg-transparent border-b border-[#1A1F16]/20 focus:border-[#C05A46] outline-none w-full py-2 mt-2 text-[#1A1F16]" />
+          </div>
+
+          <div className="flex items-end gap-3">
+            <div className="flex-1">
+              <label className="text-xs uppercase tracking-[0.2em] text-[#C05A46]">Email Verification Code</label>
+              <input data-testid="signup-otp" value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="6-digit code" maxLength={6}
+                className="bg-transparent border-b border-[#1A1F16]/20 focus:border-[#C05A46] outline-none w-full py-2 mt-2 tracking-widest" />
+            </div>
+            <button type="button" data-testid="send-otp" onClick={requestOtp} disabled={otpBusy || !form.email}
+              className="border border-[#C05A46] text-[#C05A46] hover:bg-[#C05A46] hover:text-white px-4 py-2 text-xs uppercase tracking-widest disabled:opacity-40">
+              {otpBusy ? "Sending…" : otpSent ? "Resend" : "Send OTP"}
+            </button>
           </div>
 
           <label className="flex items-start gap-3 cursor-pointer">

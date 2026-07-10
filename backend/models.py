@@ -21,6 +21,7 @@ class BankAccount(BaseModel):
     account_number: str = ""
     bank_name: str = ""
     ifsc: str = ""
+    upi_id: str = ""
 
 
 class User(BaseModel):
@@ -61,6 +62,7 @@ class SignupPayload(BaseModel):
     password: str
     role: Role = "reseller"
     accepted_terms: bool = False
+    otp_code: Optional[str] = None
 
 
 class LoginPayload(BaseModel):

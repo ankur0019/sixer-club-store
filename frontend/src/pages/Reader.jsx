@@ -76,9 +76,10 @@ export default function Reader() {
   }, [id, user]);
 
   const onType = () => {
-    if (!wsRef.current || wsRef.current.readyState !== 1) return;
+    const ws = wsRef.current;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
     if (typingTimerRef.current) return;
-    try { wsRef.current.send(JSON.stringify({ type: "typing" })); } catch {}
+    try { ws.send(JSON.stringify({ type: "typing" })); } catch (e) { /* socket closed */ }
     typingTimerRef.current = setTimeout(() => { typingTimerRef.current = null; }, 1500);
   };
 
@@ -87,9 +88,18 @@ export default function Reader() {
   const send = (e) => {
     e.preventDefault();
     const t = text.trim();
-    if (!t || !wsRef.current) return;
-    wsRef.current.send(JSON.stringify({ type: "chat", text: t }));
-    setText("");
+    const ws = wsRef.current;
+    if (!t) return;
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      toast.error("Chat is reconnecting — please try again in a moment");
+      return;
+    }
+    try {
+      ws.send(JSON.stringify({ type: "chat", text: t }));
+      setText("");
+    } catch (err) {
+      toast.error("Chat unavailable — reconnecting");
+    }
   };
 
   if (!ebook) return <div className="min-h-screen bg-[#FFFCF9] flex items-center justify-center text-[#4A5546]">Loading…</div>;

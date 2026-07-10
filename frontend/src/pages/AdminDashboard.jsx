@@ -5,7 +5,7 @@ import api from "../lib/api";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
 
-const TABS = ["Overview", "Users", "E-books", "Purchases", "Subscriptions", "Ads", "Withdrawals", "Plans", "Logs"];
+const TABS = ["Overview", "Users", "E-books", "Purchases", "Subscriptions", "Ads", "Withdrawals", "Plans", "Account", "Logs"];
 
 export default function AdminDashboard() {
   const [tab, setTab] = useState("Overview");
@@ -204,6 +204,42 @@ export default function AdminDashboard() {
                 }} className="mt-4 bg-[#0ABAB5] text-[#22252A] px-4 py-2 text-xs uppercase tracking-widest">Save</button>
               </div>
             ))}
+          </div>
+        )}
+
+        {tab === "Account" && (
+          <div className="bg-[#2E323A] border border-white/10 p-6 max-w-lg">
+            <div className="text-xs uppercase tracking-[0.2em] text-[#0ABAB5] mb-4">Admin Login Credentials</div>
+            {["email","current","newpw"].map(() => null)}
+            <div className="space-y-4">
+              <div>
+                <label className="text-[10px] uppercase tracking-widest opacity-70">New Email (optional)</label>
+                <input data-testid="admin-email-input" id="ad-email" defaultValue={""} placeholder="leave blank to keep current"
+                  className="bg-transparent border-b border-white/20 focus:border-[#0ABAB5] outline-none w-full py-2 text-white" />
+              </div>
+              <div>
+                <label className="text-[10px] uppercase tracking-widest opacity-70">Current Password *</label>
+                <input data-testid="admin-current-pw" id="ad-curpw" type="password"
+                  className="bg-transparent border-b border-white/20 focus:border-[#0ABAB5] outline-none w-full py-2 text-white" />
+              </div>
+              <div>
+                <label className="text-[10px] uppercase tracking-widest opacity-70">New Password (optional)</label>
+                <input data-testid="admin-new-pw" id="ad-newpw" type="password"
+                  className="bg-transparent border-b border-white/20 focus:border-[#0ABAB5] outline-none w-full py-2 text-white" />
+              </div>
+              <button data-testid="admin-save-account" onClick={async () => {
+                const body = {
+                  current_password: document.getElementById("ad-curpw").value,
+                  email: document.getElementById("ad-email").value || undefined,
+                  new_password: document.getElementById("ad-newpw").value || undefined,
+                };
+                try {
+                  const r = await api.put("/admin/account", body);
+                  localStorage.setItem("le_token", r.data.token);
+                  toast.success("Admin account updated"); load();
+                } catch (e) { toast.error(e.response?.data?.detail || "Failed"); }
+              }} className="bg-[#0ABAB5] text-[#22252A] px-6 py-2 text-xs uppercase tracking-widest">Save</button>
+            </div>
           </div>
         )}
 
