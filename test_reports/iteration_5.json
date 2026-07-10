@@ -1,0 +1,37 @@
+{
+  "summary": "Phase B iteration 5 retest. Fix claimed for POST /api/reseller/links serialization bug is NOT applied — endpoint still returns 500 with the same ObjectId encoder error. POST /api/admin/events works (it already filters _id). Split-math for purchase with link_code could NOT be verified because create-link is still broken. All other flows (RBAC, events CRUD, regressions, negative-margin, bad-code, active window) pass.",
+  "tested_scope": ["backend"],
+  "passed": [
+    "Admin login (ankurpal7515@gmail.com)",
+    "Reseller login (subscription_active seeded)",
+    "POST /api/reseller/links margin=-1 -> 400",
+    "GET /api/checkout/BADCODE -> 404",
+    "POST /api/admin/events returns 200 with created doc {id,title,...}",
+    "GET /api/events/active includes new event within window",
+    "Admin DELETE /api/admin/events/{id} -> 200",
+    "Non-admin POST /api/admin/events -> 403",
+    "Regression GET /api/plans -> 200",
+    "Regression GET /api/dashboard/admin -> 200"
+  ],
+  "failed": [
+    {
+      "area": "POST /api/reseller/links (happy path)",
+      "issue": "Still returns 500 Internal Server Error. The claimed 'dict-copy before insert' fix is NOT present in server.py. Lines 937-938 unchanged: `await db.reseller_links.insert_one(doc)` mutates `doc` in-place (adds `_id: ObjectId`), then `return {**doc, 'checkout_url': ...}` passes the ObjectId to FastAPI's jsonable_encoder which raises TypeError. The link IS persisted in Mongo (confirmed via GET /reseller/links/mine), but client only sees 500 with no code/checkout_url.",
+      "evidence": "backend.err.log: `ValueError: [TypeError(\"'ObjectId' object is not iterable\"), TypeError('vars() argument must have __dict__ attribute')]`. Response body: 'Internal Server Error'. server.py:937 still uses `insert_one(doc)` and 938 spreads `{**doc, ...}` including _id.",
+      "priority": "HIGH"
+    },
+    {
+      "area": "Purchase split-math with link_code",
+      "issue": "Could not verify. Depends on create-link returning a code. Since create-link still 500s, no fresh link_code was available for this session's ebook. Test skipped.",
+      "evidence": "link_code=None after create-link 500; purchase/create-order step skipped.",
+      "priority": "HIGH"
+    }
+  ],
+  "action_items": [
+    "Actually apply the fix to POST /api/reseller/links. Recommended: mirror the events endpoint pattern — replace line 938 with `return {**{k: v for k, v in doc.items() if k != '_id'}, 'checkout_url': f'/checkout/{code}'}` OR insert a copy: `await db.reseller_links.insert_one(dict(doc))` OR `doc.pop('_id', None)` before return.",
+    "After fix, re-run purchase split-math test: with base_price=100, margin=20, expect amount=120, seller_earning=85.0, reseller_earning=20.0, platform_commission=15.0."
+  ],
+  "success_rate": {"backend": "83%", "frontend": "n/a"},
+  "retest_needed": true,
+  "full_testing_deferred": true
+}
